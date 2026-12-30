@@ -43,7 +43,7 @@ launch() {
 }
 
 doctor() {
-  local id="$1" dir failed=0 made_from head name
+  local id="$1" dir failed=0 made_from head name known
   dir="$(run_dir "$id")"
   pass() { echo "ok    $*"; }
   fail() { echo "FAIL  $*"; failed=1; }
@@ -52,6 +52,7 @@ doctor() {
     return 1
   fi
   pass "run $id at $dir"
+  export CLAUDE_CONFIG_DIR="$dir/config"
   if command -v claude > /dev/null; then pass "claude $(claude --version)"; else fail "claude is not on PATH"; fi
   made_from="$(cat "$evidence_root/$id/template-revision" 2> /dev/null || true)"
   head="$(git -C "$template" rev-parse HEAD)"
@@ -70,7 +71,11 @@ doctor() {
   else
     pass "$real_config does not know this run"
   fi
-  pass "isolated config knows marketplaces $(CLAUDE_CONFIG_DIR="$dir/config" claude plugin marketplace list --json | jq -c '[.[].name]')"
+  if known="$(claude plugin marketplace list --json | jq -c '[.[].name]')"; then
+    pass "isolated config knows marketplaces $known"
+  else
+    fail "isolated config can't list its marketplaces"
+  fi
   return "$failed"
 }
 
@@ -82,7 +87,7 @@ drive() {
   [[ -d "$dir/$where" ]] || { echo "no run $id at $dir; launch first" >&2; exit 1; }
   out="$evidence_root/$id/$label"
   mkdir -p "$out"
-  { printf 'cd %s && ' "$dir/$where"; printf '%q ' "$@"; echo; } > "$out/command"
+  { printf 'cd %q && CLAUDE_CONFIG_DIR=%q ' "$dir/$where" "$dir/config"; printf '%q ' "$@"; echo; } > "$out/command"
   set +e
   (cd "$dir/$where" && CLAUDE_CONFIG_DIR="$dir/config" "$@") > "$out/stdout" 2> "$out/stderr"
   code=$?

@@ -33,7 +33,7 @@ Ready means launch printed `run: <id>` and exited `0`. Nothing stays running: ev
 .claude/skills/verify-ichiba-template/control-marketplace doctor <run>
 ```
 
-Read-only. Every line must start with `ok`. Doctor checks that the run's folders exist, that `claude` is on PATH and that the copy was made from the template's current `HEAD`. It checks that the copy's marketplace manifest parses and that the real Claude config doesn't know this run. It also names the marketplaces the isolated config has. A `FAIL` on the revision line means the template moved since launch, so launch a new run. Run doctor first, and again whenever anything looks off.
+Doctor runs `claude` with the run's config, and changes nothing but the bookkeeping `claude` keeps there. Every line must start with `ok`. Doctor checks that the run's folders exist, that `claude` is on PATH and that the copy was made from the template's current `HEAD`. It checks that the copy's marketplace manifest parses and that the real Claude config doesn't know this run. It also names the marketplaces the isolated config has. A `FAIL` on the revision line means the template moved since launch, so launch a new run. Run doctor first, and again whenever anything looks off.
 
 ## Drive
 
@@ -48,12 +48,12 @@ The recipes are in the feature map. Read [features/README.md](features/README.md
 
 ## Evidence
 
-Each drive writes `$TMPDIR/ichiba-template-verify-evidence/<run>/<label>/`, holding `command` (folder and exact command), `stdout`, `stderr` and `exit`. The run's `template-revision` file there names the commit that was verified.
+Each drive writes `$TMPDIR/ichiba-template-verify-evidence/<run>/<label>/`, holding `command` (folder, `CLAUDE_CONFIG_DIR` and exact command, safe to rerun), `stdout`, `stderr` and `exit`. The run's `template-revision` file there names the commit that was verified.
 
 - Walk the user's path: the CLI commands and files a user touches. Never edit Claude Code's own files under `config/` by hand.
 - Capture the action and the resulting state. An install is proved by `claude plugin list --json` and by a session that loads the plugin, not by the install message.
 - Check side effects. A refused commit leaves `git log` unchanged. An install writes only the run's config, and doctor still says the real config doesn't know the run.
-- `claude -p` has no login in the isolated config. It prints its `init` event, which lists the loaded plugins and skills, then stops with `Not logged in` and exit `1`, at no cost. The `init` line proves the plugin loads. Never copy credentials into the run's config to get past it.
+- `claude -p` has no login in the isolated config. It prints its `init` event, which lists the loaded plugins and skills, then stops with `Not logged in` and exit `1`. Its last line, the `result` event, has `"api_error":"no_credential"` and `"total_cost_usd":0`, which shows no model turn ran. The `init` line proves the plugin loads. Never copy credentials into the run's config to get past it.
 
 ## Cleanup
 
@@ -67,7 +67,8 @@ It removes `$TMPDIR/ichiba-template-verify-<run>/`, which holds the copy, consum
 
 A run here stands in for a user on GitHub. These steps differ, and they stay unverified until a run on a real repo made from the template covers them:
 
-- `git archive HEAD` into a new repo stands in for **Use this template**.
+- `git archive HEAD` into a new repo stands in for **Use this template**. Launch gives that repo a local git `user.name` and `user.email`, where a user commits as themselves.
+- The run's config has no login, so a session proves a plugin loads, not that its skill does what it says. A logged-in user's session also runs the turn.
 - On GitHub, `claude plugin marketplace add <owner>/<repo>` clones the repo. Here the marketplace is added from the copy's folder, which is read in place, uncommitted files included.
 - The template's `.claude/settings.json` declares the `ichiba` and `claude-plugins-official` marketplaces and enables `plugin-dev`. Claude Code offers those only through the interactive trust prompt, so a `claude -p` run never installs them.
 - `validate.yml` and `release.yml` run only on GitHub. Here only the commands and scripts they call run.

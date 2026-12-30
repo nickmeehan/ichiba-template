@@ -65,10 +65,11 @@ Preconditions:
 
 - **Commit.** Run `control-marketplace copy "$RUN" add-plugin-manual-stage -- git add -A`, then `control-marketplace copy "$RUN" add-plugin-manual-commit -- git commit -m "feat(hello-marketplace): add a greeting plugin"`. Both exit `0`.
 - **Read back.** Run `control-marketplace copy "$RUN" add-plugin-manual-show -- git show --stat --format=%s HEAD`. Stdout names the commit and lists the plugin's two files and `.claude-plugin/marketplace.json`.
-- **plugin-dev.** Not driven headless. It needs an interactive, logged-in session, and `plugin-dev` installs only through the trust prompt. Report `add-plugin-plugin-dev` as skipped, with that reason.
+- **plugin-dev.** Not driven headless. Report `add-plugin-plugin-dev` as skipped, with the reason in Gotchas.
 
 ## Gotchas
 
 - At `d093859`, CONTRIBUTING.md's examples fail validation. The plugin example gives `author` as a string, so validation exits `1` with `author: Invalid input: expected object, received string` and warns that `components` is an unknown field. The marketplace entry uses `path`, so validation exits `1` with `plugins.0.source: Invalid input` and `Unknown field 'path'`. Report `add-plugin-docs` as failing until the docs change. Never patch the example inside a run to make it pass.
 - `claude plugin validate plugins/<name>` also prints plugin directory checks, such as a missing README, LICENSE or icon. They don't change the exit code. They matter only for a submission to Anthropic's plugin directory.
+- `/plugin-dev:create-plugin` needs an interactive, logged-in session, and `plugin-dev` installs only through the trust prompt, so a local run can't reach `add-plugin-plugin-dev`.
 - A fresh copy has no pre-commit hook until a Claude Code session starts in it (see [pre-commit-validation](./pre-commit-validation.md)). Until then the commit step validates nothing.

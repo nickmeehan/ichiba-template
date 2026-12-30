@@ -36,4 +36,4 @@ Preconditions:
 - A folder source is read in place, so an uncommitted plugin installs here though it wouldn't from GitHub. Commit before adding the marketplace, as `add-plugin-manual` does.
 - Exit `1` with `Not logged in` is the expected end of `claude -p` in the isolated config. Judge the `init` line. If the environment carries a login, the turn runs too, at the cost of one short haiku reply.
 - Run the session in the consumer, not the copy. In the copy it also loads the template's own `.claude/settings.json` and runs its SessionStart hook.
-- The `extraKnownMarketplaces` entry point works only through the interactive trust prompt, and `claude -p` skips it. The `owner/repo` forms need the marketplace on GitHub. Report both as unverified in a local run.
+- The `/plugin` slash commands need an interactive session, and the `extraKnownMarketplaces` entry point works only through its trust prompt. `claude -p` runs neither. The `owner/repo` forms need the marketplace on GitHub. Report all of them as unverified in a local run.

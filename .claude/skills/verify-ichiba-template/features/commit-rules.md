@@ -31,7 +31,7 @@ Preconditions:
 
 ## Gotchas
 
-- `pnpm commitlint`, the package script, lints from `origin/main`. A fresh copy has no `origin`, so drive `pnpm exec commitlint` with a message on stdin instead.
+- `pnpm commitlint`, the package script, lints from `origin/main`. A fresh copy has no `origin`, so there it exits `1`. Drive `pnpm exec commitlint` with a message on stdin instead, and report `pnpm commitlint` itself as unverified in a local run.
 - When `pnpm` isn't on PATH but mise is, put `mise exec --` in front of the command after `--`, as in `-- mise exec -- sh -c '...'`.
 - commitlint reads its scope list from the `plugins/` folders on disk each time it runs. Adding `second-plugin` makes `second-plugin` a valid scope from then on.
 - The `commits` job runs only on pull requests. A push to `main` skips it.
