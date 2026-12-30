@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+template="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+scratch="${TMPDIR:-/tmp}"
+scratch="${scratch%/}"
+evidence_root="$scratch/ichiba-template-verify-evidence"
+real_config="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+
+usage() {
+  cat >&2 <<'USAGE'
+usage: control-marketplace launch
+       control-marketplace doctor <run>
+       control-marketplace copy <run> <label> -- <command...>
+       control-marketplace consumer <run> <label> -- <command...>
+       control-marketplace cleanup <run>
+USAGE
+  exit 64
+}
+
+run_dir() {
+  [[ "${1:-}" =~ ^[0-9]{8}-[0-9]{6}-[0-9]+$ ]] || usage
+  echo "$scratch/ichiba-template-verify-$1"
+}
+
+launch() {
+  local id dir
+  id="$(date +%Y%m%d-%H%M%S)-$$"
+  dir="$(run_dir "$id")"
+  mkdir -p "$dir/copy" "$dir/consumer" "$dir/config" "$evidence_root/$id"
+  git -C "$template" archive HEAD | tar -xf - -C "$dir/copy"
+  git -C "$dir/copy" init -q -b main
+  git -C "$dir/copy" config user.name "ichiba-template verify"
+  git -C "$dir/copy" config user.email "verify@example.invalid"
+  git -C "$dir/copy" add -A
+  git -C "$dir/copy" commit -q -m "Initial commit"
+  git -C "$template" rev-parse HEAD > "$evidence_root/$id/template-revision"
+  if [[ -n "$(git -C "$template" status --porcelain)" ]]; then
+    echo "warning: $template has uncommitted changes; the copy holds only HEAD" >&2
+  fi
+  printf 'run: %s\ncopy: %s\nconsumer: %s\nconfig: %s\nevidence: %s\n' \
+    "$id" "$dir/copy" "$dir/consumer" "$dir/config" "$evidence_root/$id"
+}
+
+doctor() {
+  local id="$1" dir failed=0 made_from head name
+  dir="$(run_dir "$id")"
+  pass() { echo "ok    $*"; }
+  fail() { echo "FAIL  $*"; failed=1; }
+  if [[ ! -d "$dir/copy/.git" || ! -d "$dir/config" || ! -d "$dir/consumer" ]]; then
+    fail "no run $id at $dir; launch a new one"
+    return 1
+  fi
+  pass "run $id at $dir"
+  if command -v claude > /dev/null; then pass "claude $(claude --version)"; else fail "claude is not on PATH"; fi
+  made_from="$(cat "$evidence_root/$id/template-revision" 2> /dev/null || true)"
+  head="$(git -C "$template" rev-parse HEAD)"
+  if [[ "$made_from" == "$head" ]]; then
+    pass "copy made from template HEAD $head"
+  else
+    fail "copy made from ${made_from:-an unknown revision}, template HEAD is $head; launch a new run"
+  fi
+  if name="$(jq -er .name "$dir/copy/.claude-plugin/marketplace.json" 2> /dev/null)"; then
+    pass "copy's marketplace is named $name"
+  else
+    fail "copy's .claude-plugin/marketplace.json has no name or is not JSON"
+  fi
+  if grep -qsF "$dir" "$real_config/plugins/known_marketplaces.json" "$real_config/plugins/installed_plugins.json"; then
+    fail "$real_config knows this run's copy; remove it there before driving"
+  else
+    pass "$real_config does not know this run"
+  fi
+  pass "isolated config knows marketplaces $(CLAUDE_CONFIG_DIR="$dir/config" claude plugin marketplace list --json | jq -c '[.[].name]')"
+  return "$failed"
+}
+
+drive() {
+  local where="$1" id="${2:-}" label="${3:-}" dir out code
+  [[ -n "$label" && "${4:-}" == "--" && $# -ge 5 ]] || usage
+  shift 4
+  dir="$(run_dir "$id")"
+  [[ -d "$dir/$where" ]] || { echo "no run $id at $dir; launch first" >&2; exit 1; }
+  out="$evidence_root/$id/$label"
+  mkdir -p "$out"
+  { printf 'cd %s && ' "$dir/$where"; printf '%q ' "$@"; echo; } > "$out/command"
+  set +e
+  (cd "$dir/$where" && CLAUDE_CONFIG_DIR="$dir/config" "$@") > "$out/stdout" 2> "$out/stderr"
+  code=$?
+  set -e
+  echo "$code" > "$out/exit"
+  cat "$out/stdout"
+  cat "$out/stderr" >&2
+  echo "exit $code, evidence in $out" >&2
+  return "$code"
+}
+
+cleanup() {
+  local dir
+  dir="$(run_dir "$1")"
+  rm -rf "$dir"
+  echo "removed $dir"
+  echo "evidence kept in $evidence_root/$1:"
+  ls "$evidence_root/$1"
+}
+
+case "${1:-}" in
+  launch) launch ;;
+  doctor) doctor "${2:-}" ;;
+  copy | consumer) drive "$@" ;;
+  cleanup) cleanup "${2:-}" ;;
+  *) usage ;;
+esac
