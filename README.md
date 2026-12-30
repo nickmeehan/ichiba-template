@@ -56,6 +56,7 @@ After creating your repository from this template, update the following:
 - [ ] Update or replace the `LICENSE` for your needs
 - [ ] Add a `RELEASE_TOKEN` repo secret (fine-grained PAT with `contents: write`) so `release.yml` can push tags and bump commits back to `main`
 - [ ] Run `pnpm install` once locally to materialise `node_modules` for commitlint
+- [ ] Delete `.claude/skills/verify-ichiba-template/`, which verifies this template rather than your marketplace
 - [ ] Delete this checklist once done
 
 ## Why a Marketplace?
