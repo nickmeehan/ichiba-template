@@ -6,10 +6,15 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./bin/install-hooks.sh"
+            "command": "./.agents/hooks/hook_install_git_hooks.sh"
           }
         ]
       }
+    ]
+  },
+  "permissions": {
+    "ask": [
+      "Edit(/.agents/hooks/**)"
     ]
   },
   "extraKnownMarketplaces": {
