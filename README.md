@@ -16,7 +16,7 @@ That's it — you've got a working marketplace. People can now install plugins d
 - **Anthropic `plugin-dev` and `skill-creator` plugins** — enabled in `.claude/settings.json` so you can author plugins and skills without leaving Claude Code
 - **Automated per-plugin releases** (`.github/workflows/release.yml`) — `semantic-release` bumps each plugin independently from Conventional Commits, tags it (`<plugin>-v<semver>`), and updates the marketplace manifest in one commit
 - **CI validation** (`.github/workflows/validate.yml`) — runs `claude plugin validate` on the marketplace and every plugin, lints commits and PR titles with `commitlint`, and rejects cross-plugin commits
-- **Pre-commit schema validation** (`bin/install-hooks.sh`) — auto-installed on SessionStart; runs `claude plugin validate` whenever a manifest is staged
+- **Pre-commit schema validation** (`.agents/hooks/hook_install_git_hooks.sh`) — auto-installed on SessionStart; runs `claude plugin validate` whenever a manifest is staged
 - **Contributing guide** (`CONTRIBUTING.md`) — a ready-to-customize template so contributors know how to add plugins
 
 ## Repository Structure
@@ -31,8 +31,9 @@ your-marketplace/
 │   └── workflows/
 │       ├── release.yml        # Per-plugin semantic-release
 │       └── validate.yml       # Plugin + commit validation
+├── .agents/
+│   └── hooks/                 # Installs the pre-commit hook
 ├── bin/
-│   ├── install-hooks.sh       # Installs the pre-commit hook
 │   ├── check-plugin-scope.sh  # Rejects cross-plugin commits
 │   └── release-bump.sh        # Writes new versions during release
 ├── plugins/
